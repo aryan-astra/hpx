@@ -240,6 +240,40 @@ void test_copy_and_move()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+void test_get_entry_with_immutable_key()
+{
+    struct key
+    {
+        explicit key(int value)
+          : id(value)
+        {
+        }
+
+        bool operator<(key const& other) const
+        {
+            return id < other.id;
+        }
+
+        int const id;
+    };
+
+    hpx::util::cache::lru_cache<key, int> c(2);
+    HPX_TEST(c.insert(key(1), 10));
+    HPX_TEST(c.insert(key(2), 20));
+
+    int value = -1;
+    HPX_TEST(c.get_entry(key(1), value));
+    HPX_TEST_EQ(value, 10);
+    HPX_TEST(!c.get_entry(key(3), value));
+    HPX_TEST_EQ(value, 10);
+
+    // The successful lookup made key 1 the most recently used entry.
+    HPX_TEST(c.insert(key(3), 30));
+    HPX_TEST(c.holds_key(key(1)));
+    HPX_TEST(!c.holds_key(key(2)));
+}
+
+///////////////////////////////////////////////////////////////////////////////
 int main()
 {
     test_insert_evicts_least_recently_used();
@@ -247,6 +281,7 @@ int main()
     test_unlimited_size();
     test_update_if();
     test_get_entry();
+    test_get_entry_with_immutable_key();
     test_copy_and_move();
 
     return hpx::util::report_errors();

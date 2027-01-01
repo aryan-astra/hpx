@@ -207,21 +207,12 @@ namespace hpx::util::cache {
         {
             update_on_exit update(statistics_, statistics::method::get_entry);
 
-            auto it = map_.find(key);
-
+            auto const it = find_and_touch(key);
             if (it == map_.end())
             {
-                // Got miss
-                statistics_.got_miss();    // update statistics
                 return false;
             }
 
-            touch(it->second);
-
-            // update statistics
-            statistics_.got_hit();
-
-            // got hit
             realkey = it->first;
             entry = it->second->second;
 
@@ -244,8 +235,16 @@ namespace hpx::util::cache {
         ///               referenced entry, otherwise it returns \a false.
         bool get_entry(key_type const& key, entry_type& entry)
         {
-            key_type tmp;
-            return get_entry(key, tmp, entry);
+            update_on_exit update(statistics_, statistics::method::get_entry);
+
+            auto const it = find_and_touch(key);
+            if (it == map_.end())
+            {
+                return false;
+            }
+
+            entry = it->second->second;
+            return true;
         }
 
         /// \brief Insert a new entry into this cache
@@ -482,6 +481,21 @@ namespace hpx::util::cache {
         }
 
     private:
+        typename map_type::iterator find_and_touch(key_type const& key)
+        {
+            auto const it = map_.find(key);
+            if (it == map_.end())
+            {
+                statistics_.got_miss();
+            }
+            else
+            {
+                touch(it->second);
+                statistics_.got_hit();
+            }
+            return it;
+        }
+
         void touch(typename storage_type::iterator it)
         {
             storage_.splice(storage_.begin(), storage_, it);
